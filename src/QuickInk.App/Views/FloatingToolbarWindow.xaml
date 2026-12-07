@@ -1,0 +1,192 @@
+<Window x:Class="QuickInk.App.Views.FloatingToolbarWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="QuickInk Toolbar"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        SizeToContent="WidthAndHeight"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Topmost="True"
+        ResizeMode="NoResize">
+    <Window.Resources>
+        <Style x:Key="ToolBtnStyle" TargetType="Button">
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Margin" Value="2,0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#FFE4E4E7" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="8"
+                                Padding="6">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#28FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#3DFFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.35" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SwatchBtnStyle" TargetType="Button">
+            <Setter Property="Width" Value="22" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="Margin" Value="3,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Ring"
+                                CornerRadius="11"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                Padding="2">
+                            <Ellipse Fill="{TemplateBinding Background}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Ring" Property="RenderTransform">
+                                    <Setter.Value>
+                                        <ScaleTransform ScaleX="1.12" ScaleY="1.12" CenterX="11" CenterY="11" />
+                                    </Setter.Value>
+                                </Setter>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Border Margin="10"
+            CornerRadius="14"
+            Background="#EE18181B"
+            BorderBrush="#36FFFFFF"
+            BorderThickness="1"
+            Padding="8,6">
+        <Border.Effect>
+            <DropShadowEffect Color="Black" BlurRadius="18" ShadowDepth="4" Opacity="0.48" />
+        </Border.Effect>
+
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <!-- Drag grip -->
+            <Border x:Name="DragHandle"
+                    Width="16"
+                    Height="28"
+                    Margin="0,0,4,0"
+                    Background="Transparent"
+                    Cursor="SizeAll"
+                    MouseLeftButtonDown="DragHandle_MouseLeftButtonDown">
+                <Path Data="M4,6 A1.3,1.3 0 1 1 4,8.6 A1.3,1.3 0 1 1 4,6 M10,6 A1.3,1.3 0 1 1 10,8.6 A1.3,1.3 0 1 1 10,6 M4,12.5 A1.3,1.3 0 1 1 4,15.1 A1.3,1.3 0 1 1 4,12.5 M10,12.5 A1.3,1.3 0 1 1 10,15.1 A1.3,1.3 0 1 1 10,12.5 M4,19 A1.3,1.3 0 1 1 4,21.6 A1.3,1.3 0 1 1 4,19 M10,19 A1.3,1.3 0 1 1 10,21.6 A1.3,1.3 0 1 1 10,19"
+                      Fill="#70FFFFFF" />
+            </Border>
+
+            <!-- Drawing Tools -->
+            <Button x:Name="BtnPen" Style="{StaticResource ToolBtnStyle}" Click="ToolButton_Click" Tag="Pen">
+                <Path Data="M3,17.25 V21 H6.75 L17.81,9.94 L14.06,6.19 Z M20.71,7.04 C21.1,6.65 21.1,6.02 20.71,5.63 L18.37,3.29 C17.98,2.9 17.35,2.9 16.96,3.29 L15.13,5.12 L18.88,8.87 Z"
+                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Stretch="Uniform" Width="16" Height="16" />
+            </Button>
+
+            <Button x:Name="BtnHighlighter" Style="{StaticResource ToolBtnStyle}" Click="ToolButton_Click" Tag="Highlighter">
+                <Path Data="M6,14 L14,6 L18,10 L10,18 H6 Z M15,5 L17,3 L21,7 L19,9 Z M3,20 H21 V22 H3 Z"
+                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Stretch="Uniform" Width="16" Height="16" />
+            </Button>
+
+            <Button x:Name="BtnLine" Style="{StaticResource ToolBtnStyle}" Click="ToolButton_Click" Tag="Line">
+                <Path Data="M4,18 L18,4" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stretch="Uniform" Width="15" Height="15" />
+            </Button>
+
+            <Button x:Name="BtnArrow" Style="{StaticResource ToolBtnStyle}" Click="ToolButton_Click" Tag="Arrow">
+                <Path Data="M4,18 L18,4 M11,4 H18 V11" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Stretch="Uniform" Width="15" Height="15" />
+            </Button>
+
+            <Button x:Name="BtnRect" Style="{StaticResource ToolBtnStyle}" Click="ToolButton_Click" Tag="Rectangle">
+                <Path Data="M3,5 H19 V17 H3 Z" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="2" StrokeLineJoin="Round" Stretch="Uniform" Width="15" Height="15" />
+            </Button>
+
+            <Button x:Name="BtnEllipse" Style="{StaticResource ToolBtnStyle}" Click="ToolButton_Click" Tag="Ellipse">
+                <Ellipse Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="2" Width="15" Height="15" />
+            </Button>
+
+            <Button x:Name="BtnLaser" Style="{StaticResource ToolBtnStyle}" Click="ToolButton_Click" Tag="Laser">
+                <Path Data="M12,2 L13.8,7.6 L19.5,5.5 L15.6,10.2 L21,12 L15.6,13.8 L19.5,18.5 L13.8,16.4 L12,22 L10.2,16.4 L4.5,18.5 L8.4,13.8 L3,12 L8.4,10.2 L4.5,5.5 L10.2,7.6 Z"
+                      Fill="#FFFB7185" Stretch="Uniform" Width="16" Height="16" />
+            </Button>
+
+            <Button x:Name="BtnText" Style="{StaticResource ToolBtnStyle}" Click="ToolButton_Click" Tag="Text">
+                <TextBlock Text="T" FontFamily="Segoe UI" FontSize="15" FontWeight="Bold" />
+            </Button>
+
+            <Button x:Name="BtnEraser" Style="{StaticResource ToolBtnStyle}" Click="ToolButton_Click" Tag="Eraser">
+                <Path Data="M15.14,3 C14.63,3 14.12,3.2 13.73,3.59 L2.59,14.73 C1.81,15.51 1.81,16.77 2.59,17.55 L5.03,20 H19 V18 H12.24 L20.41,9.83 C21.19,9.05 21.19,7.79 20.41,7 L16.55,3.59 C16.16,3.2 15.65,3 15.14,3 Z"
+                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Stretch="Uniform" Width="16" Height="16" />
+            </Button>
+
+            <Border Width="1" Height="20" Background="#28FFFFFF" Margin="6,0" />
+
+            <!-- Color Swatches -->
+            <StackPanel x:Name="SwatchPanel" Orientation="Horizontal" VerticalAlignment="Center" />
+
+            <!-- Thickness badge -->
+            <Border CornerRadius="6" Background="#20FFFFFF" Padding="6,3" Margin="6,0,2,0" VerticalAlignment="Center">
+                <TextBlock x:Name="ThicknessLabel" Text="4px" Foreground="#D4D4D8" FontSize="11" FontWeight="SemiBold" />
+            </Border>
+
+            <Border Width="1" Height="20" Background="#28FFFFFF" Margin="6,0" />
+
+            <!-- Actions -->
+            <Button x:Name="BtnUndo" Style="{StaticResource ToolBtnStyle}" Click="Undo_Click">
+                <Path Data="M12.5,8 C9.85,8 7.45,9 5.6,10.6 L2,7 V16 H11 L7.38,12.38 C8.77,11.22 10.54,10.5 12.5,10.5 C16.04,10.5 19.05,12.81 20.1,16 L22.47,15.22 C21.08,11.03 17.15,8 12.5,8 Z"
+                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Stretch="Uniform" Width="16" Height="16" />
+            </Button>
+
+            <Button x:Name="BtnRedo" Style="{StaticResource ToolBtnStyle}" Click="Redo_Click">
+                <Path Data="M18.4,10.6 C16.55,9 14.15,8 11.5,8 C6.85,8 2.92,11.03 1.54,15.22 L3.9,16 C4.95,12.81 7.95,10.5 11.5,10.5 C13.45,10.5 15.23,11.22 16.62,12.38 L13,16 H22 V7 Z"
+                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Stretch="Uniform" Width="16" Height="16" />
+            </Button>
+
+            <Button x:Name="BtnClear" Style="{StaticResource ToolBtnStyle}" Click="Clear_Click">
+                <Path Data="M6,19 C6,20.1 6.9,21 8,21 H16 C17.1,21 18,20.1 18,19 V7 H6 Z M19,4 H15.5 L14.5,3 H9.5 L8.5,4 H5 V6 H19 Z"
+                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Stretch="Uniform" Width="15" Height="15" />
+            </Button>
+
+            <Button x:Name="BtnClickThrough" Style="{StaticResource ToolBtnStyle}" Click="ClickThrough_Click">
+                <Path Data="M13,2 L4,14 H11 L10,22 L20,10 H13 Z"
+                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Stretch="Uniform" Width="15" Height="15" />
+            </Button>
+
+            <Button x:Name="BtnSnapshot" Style="{StaticResource ToolBtnStyle}" Click="Snapshot_Click">
+                <Path Data="M4,4 H7 L9,2 H15 L17,4 H20 C21.1,4 22,4.9 22,6 V18 C22,19.1 21.1,20 20,20 H4 C2.9,20 2,19.1 2,18 V6 C2,4.9 2.9,4 4,4 Z M12,17 C14.76,17 17,14.76 17,12 C17,9.24 14.76,7 12,7 C9.24,7 7,9.24 7,12 C7,14.76 9.24,17 12,17 Z"
+                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Stretch="Uniform" Width="16" Height="16" />
+            </Button>
+
+            <Button x:Name="BtnSettings" Style="{StaticResource ToolBtnStyle}" Click="Settings_Click">
+                <Path Data="M19.14,12.94 C19.18,12.64 19.2,12.33 19.2,12 C19.2,11.68 19.18,11.36 19.13,11.06 L21.16,9.48 C21.34,9.34 21.39,9.07 21.28,8.87 L19.36,5.55 C19.24,5.33 18.99,5.26 18.77,5.33 L16.38,6.29 C15.88,5.91 15.35,5.59 14.76,5.35 L14.4,2.81 C14.36,2.57 14.16,2.4 13.92,2.4 H10.08 C9.84,2.4 9.64,2.57 9.6,2.81 L9.24,5.35 C8.65,5.59 8.12,5.92 7.62,6.29 L5.23,5.33 C5.01,5.25 4.76,5.33 4.64,5.55 L2.72,8.87 C2.6,9.08 2.66,9.34 2.84,9.48 L4.87,11.06 C4.82,11.36 4.8,11.69 4.8,12 C4.8,12.31 4.82,12.64 4.87,12.94 L2.84,14.52 C2.66,14.66 2.61,14.93 2.72,15.13 L4.64,18.45 C4.76,18.67 5.01,18.74 5.23,18.67 L7.62,17.71 C8.12,18.09 8.65,18.41 9.24,18.65 L9.6,21.19 C9.64,21.43 9.84,21.6 10.08,21.6 H13.92 C14.16,21.6 14.36,21.43 14.4,21.19 L14.76,18.65 C15.35,18.41 15.88,18.09 16.38,17.71 L18.77,18.67 C18.99,18.75 19.24,18.67 19.36,18.45 L21.28,15.13 C21.4,14.92 21.34,14.66 21.16,14.52 Z M12,15.6 C10.02,15.6 8.4,13.98 8.4,12 C8.4,10.02 10.02,8.4 12,8.4 C13.98,8.4 15.6,10.02 15.6,12 C15.6,13.98 13.98,15.6 12,15.6 Z"
+                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Stretch="Uniform" Width="15" Height="15" />
+            </Button>
+
+            <Button x:Name="BtnClose" Style="{StaticResource ToolBtnStyle}" Click="Close_Click">
+                <Path Data="M19,6.41 L17.59,5 L12,10.59 L6.41,5 L5,6.41 L10.59,12 L5,17.59 L6.41,19 L12,13.41 L17.59,19 L19,17.59 L13.41,12 Z"
+                      Fill="#FFF87171" Stretch="Uniform" Width="15" Height="15" />
+            </Button>
+        </StackPanel>
+    </Border>
+</Window>

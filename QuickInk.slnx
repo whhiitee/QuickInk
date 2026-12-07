@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/QuickInk.App/QuickInk.App.csproj" />
+    <Project Path="src/QuickInk.Core/QuickInk.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/QuickInk.Tests/QuickInk.Tests.csproj" />
+  </Folder>
+</Solution>
