@@ -1,88 +1,96 @@
 # QuickInk
 
-> **A modern, Per-Monitor DPI v2 aware rewrite of [gInk](https://github.com/geovens/gInk) for Windows 10 & Windows 11, built on .NET 10 and WPF.**
+> **Современное переосмысление [gInk](https://github.com/geovens/gInk) для Windows 10 и Windows 11 на базе .NET 10 и WPF с честной поддержкой Per-Monitor DPI v2.**
 
-[![Build & Test](https://github.com/whhiitee/QuickInk/actions/workflows/ci-release.yml/badge.svg)](https://github.com/whhiitee/QuickInk/actions/workflows/ci-release.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![Platform: Windows 10/11](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6)
+[![Сборка и тесты](https://github.com/whhiitee/QuickInk/actions/workflows/ci-release.yml/badge.svg)](https://github.com/whhiitee/QuickInk/actions/workflows/ci-release.yml)
+[![Лицензия: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![Платформа: Windows 10/11](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6)
 ![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4)
 
-**QuickInk** is an ultra-fast, zero-friction on-screen annotation utility designed around a **single-key instant workflow**:
+**QuickInk** — быстрая и лёгкая утилита для рисования поверх экрана, построенная вокруг **мгновенного сценария одной клавиши**:
 
-1. **Press `F9`** (or any custom key) → draw immediately anywhere on your screen.
-2. **Press `F9` again** → everything clears instantly and disappears, returning full control to your apps.
+1. **Нажимаешь `F9`** (или любую свою клавишу) → сразу рисуешь поверх любого окна.
+2. **Нажимаешь `F9` ещё раз** → все рисунки мгновенно очищаются и исчезают, а управление возвращается к обычным приложениям.
 
 ---
 
-## What's Improved Over `geovens/gInk`
+## Что улучшено по сравнению с `geovens/gInk`
 
-| Feature | Legacy `gInk` | **QuickInk (v2.0)** |
+| Возможность | Оригинальный `gInk` | **QuickInk (v2.0)** |
 | :--- | :--- | :--- |
-| **Runtime & UI** | .NET Framework + WinForms + `Microsoft.Ink.dll` | **.NET 10 LTS + WPF** (DirectX hardware-accelerated vector rendering) |
-| **Mixed-DPI Multi-Monitor** | Often blurry or misaligned across 100%/150% displays | **Native Per-Monitor DPI v2** with independent per-display overlays & shared virtual coordinates |
-| **One-Key Toggle** | Manual mode switching / toolbar clicks | **Press hotkey → draw immediately; press again → clear & hide** (configurable) |
-| **Drawing Tools** | Freehand pen & highlighter only | **Pen, Highlighter, Line, Arrow, Rectangle, Ellipse, Fading Laser Pointer, Text, Stroke Eraser** |
-| **Stroke Quality** | Basic GDI+ polyline | **Quadratic Bezier midpoint smoothing** + stylus pressure support |
-| **Keyboard Workflow** | Limited | `1–8` tools, `E` eraser, `Shift` snap, `Wheel` thickness, `Ctrl+Z/Y`, `C` clear, `M` click-through, `S` snapshot |
-| **Toolbar** | Fixed legacy panel | **Windows 11 dark translucent pill** (draggable, or hideable for pure hotkey-only mode) |
-| **Localization** | INI text files | Built-in **English & Russian** UI with instant switching |
+| **Стек и рендер** | .NET Framework + WinForms + `Microsoft.Ink.dll` | **.NET 10 LTS + WPF** (аппаратно-ускоренный векторный рендер на DirectX) |
+| **Несколько мониторов и разный DPI** | Смещение координат и мыло на 125%/150% | **Нативный Per-Monitor DPI v2** — отдельный оверлей на каждый экран с единой системой координат |
+| **Режим одной клавиши** | Ручное переключение и клики по панели | **Нажал клавишу → рисуешь; нажал ещё раз → всё очистилось и скрылось** (настраивается) |
+| **Инструменты** | Только перо и маркер | **Перо, маркер, линия, стрелка, прямоугольник, эллипс, лазерная указка, текст, ластик** |
+| **Качество линий** | Простая ломаная GDI+ | **Квадратичное сглаживание Безье** + поддержка силы нажатия стилуса |
+| **Управление с клавиатуры** | Минимальное | `1–8` инструменты, `E` ластик, `Shift` привязка, колесо — толщина, `Ctrl+Z/Y`, `C` очистить, `M` клик сквозь экран, `S` снимок |
+| **Панель инструментов** | Устаревшая фиксированная панель | **Компактная полупрозрачная панель Windows 11** (перетаскивается или полностью отключается в настройках) |
+| **Локализация** | Внешние INI-файлы | Встроенный **русский и английский** интерфейс |
 
 ---
 
-## Keyboard Shortcuts
+## Установка
 
-### Global
-- **`F9`** *(customizable in Settings)* — Toggle drawing overlay (1st press: draw; 2nd press: clear & exit).
+1. Скачай последний релиз на странице [**Releases**](https://github.com/whhiitee/QuickInk/releases/latest) (`QuickInk-v2.0.0-win-x64-standalone.zip`).
+2. Распакуй и запусти `QuickInk.exe` — иконка появится в системном трее.
+3. Нажми **`F9`** и рисуй. Повторное нажатие **`F9`** очистит экран и закроет режим рисования.
 
-### While Drawing
-| Shortcut | Action |
+---
+
+## Горячие клавиши
+
+### Глобальные
+- **`F9`** *(настраивается в окне настроек)* — включить рисование / очистить и выйти.
+
+### Во время рисования
+| Клавиша | Действие |
 | :--- | :--- |
-| **`1`** – **`8`** | Select tool: Pen (`1`), Highlighter (`2`), Line (`3`), Arrow (`4`), Rectangle (`5`), Ellipse (`6`), Laser (`7`), Text (`8`) |
-| **`E`** | Stroke Eraser |
-| **`Shift` + Drag** | Snap Line/Arrow to 45° increments, or Rectangle/Ellipse to 1:1 square/circle |
-| **`Mouse Wheel`** | Adjust stroke width |
-| **`Right-Click`** | Quick Undo (or cancel active stroke) |
-| **`Ctrl+Z` / `Ctrl+Y`** | Undo / Redo |
-| **`C` / `Delete`** | Clear canvas (undoable) |
-| **`M`** | Toggle **Click-Through** mode (keep annotations visible while clicking underlying apps) |
-| **`S`** | Take annotated monitor snapshot to Clipboard (+ `Pictures\QuickInk`) |
-| **`Esc`** | Clear all & exit drawing mode |
+| **`1`** – **`8`** | Выбор инструмента: Перо (`1`), Маркер (`2`), Линия (`3`), Стрелка (`4`), Прямоугольник (`5`), Эллипс (`6`), Лазер (`7`), Текст (`8`) |
+| **`E`** | Ластик (удаление отдельных штрихов и фигур) |
+| **`Shift` + перетаскивание** | Привязка линии/стрелки к 45°, квадрат вместо прямоугольника, круг вместо эллипса |
+| **`Колёсико мыши`** | Изменить толщину инструмента |
+| **`Правый клик`** | Быстрая отмена последнего действия (или отмена текущего штриха) |
+| **`Ctrl+Z` / `Ctrl+Y`** | Отменить / Повторить |
+| **`C` / `Delete`** | Очистить весь экран (с возможностью отменить через `Ctrl+Z`) |
+| **`M`** | **Клик сквозь рисунки** (рисунки остаются на экране, а клики проходят в окна под ними) |
+| **`S`** | Снимок экрана с рисунками в буфер обмена (и в `Изображения\QuickInk`) |
+| **`Esc`** | Очистить всё и выйти из режима рисования |
 
 ---
 
-## Building From Source
+## Сборка из исходников
 
-### Prerequisites
+### Требования
 - Windows 10 / Windows 11
 - [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 
-### Build & Run Tests
+### Сборка и запуск тестов
 ```powershell
 dotnet build -c Release
 dotnet test -c Release
 ```
 
-### Run the App
+### Запуск приложения
 ```powershell
 dotnet run --project src/QuickInk.App/QuickInk.App.csproj -c Release
 ```
 
-### Publish Standalone Executable
+### Сборка автономного `.exe`
 ```powershell
-dotnet publish src/QuickInk.App/QuickInk.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish/win-x64
+dotnet publish src/QuickInk.App/QuickInk.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish/win-x64
 ```
 
 ---
 
-## Architecture
+## Архитектура проекта
 
-- `src/QuickInk.Core/` — Platform-agnostic models (`AnnotationElement`, `HotkeyBinding`, `AppSettings`), `AnnotationDocument` undo/redo command stack, `StrokeSmoother`, `HitTester`, mixed-DPI `CoordinateTransform`, atomic `SettingsStore`, and `LocalizationService`.
-- `src/QuickInk.App/` — WPF + Win32 desktop app (`PerMonitorV2` manifest, `GlobalHotkeyService`, `MonitorService`, `AnnotationCanvas` with retained `DrawingVisual`, `OverlayCoordinator`, `FloatingToolbarWindow`, `SettingsWindow`, `TrayController`, `SnapshotService`).
-- `tests/QuickInk.Tests/` — xUnit test suite covering document history, smoothing, hit-testing, mixed-DPI coordinate math, hotkey parsing, settings resilience, and localization parity.
+- `src/QuickInk.Core/` — платформонезависимое ядро: модели (`AnnotationElement`, `HotkeyBinding`, `AppSettings`), документ с историей `Undo`/`Redo` (`AnnotationDocument`), сглаживание (`StrokeSmoother`), проверка попаданий ластика (`HitTester`), пересчёт координат для разных DPI (`CoordinateTransform`), атомарное сохранение настроек (`SettingsStore`) и локализация (`LocalizationService`).
+- `src/QuickInk.App/` — настольное приложение WPF + Win32 (`PerMonitorV2`, глобальные горячие клавиши `GlobalHotkeyService`, перечисление мониторов `MonitorService`, векторный холст `AnnotationCanvas`, координатор оверлеев `OverlayCoordinator`, плавающая панель `FloatingToolbarWindow`, окно настроек `SettingsWindow`, трей `TrayController`, снимки `SnapshotService`).
+- `tests/QuickInk.Tests/` — модульные тесты xUnit (история изменений, геометрия, смешанный DPI, парсинг горячих клавиш, устойчивость настроек и паритет переводов).
 
 ---
 
-## License
+## Лицензия
 
-MIT License — see [LICENSE](LICENSE).  
-Originally inspired by [`geovens/gInk`](https://github.com/geovens/gInk) (MIT).
+Проект распространяется под лицензией MIT — подробнее в файле [LICENSE](LICENSE).  
+Вдохновлено оригинальным проектом [`geovens/gInk`](https://github.com/geovens/gInk) (MIT).
