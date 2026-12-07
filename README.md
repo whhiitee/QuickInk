@@ -31,8 +31,10 @@
 
 ## Установка
 
-1. Скачай последний релиз на странице [**Releases**](https://github.com/whhiitee/QuickInk/releases/latest) (`QuickInk-v2.0.0-win-x64-standalone.zip`).
-2. Распакуй и запусти `QuickInk.exe` — иконка появится в системном трее.
+1. Перейди на страницу [**Releases**](https://github.com/whhiitee/QuickInk/releases/latest) и скачай **один файл `.exe`** (архив не нужен):
+   - **`QuickInk.exe`** (~340 КБ) — сверхлёгкий один файл (требует [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0), если его ещё нет — Windows сама предложит установку).
+   - **`QuickInk-standalone.exe`** (~72 МБ) — полностью автономный один файл (уже включает .NET и WPF, работает на любой Windows 10/11 без доустановок).
+2. Запусти скачанный `.exe` — иконка появится в системном трее.
 3. Нажми **`F9`** и рисуй. Повторное нажатие **`F9`** очистит экран и закроет режим рисования.
 
 ---

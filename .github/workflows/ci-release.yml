@@ -28,22 +28,30 @@ jobs:
       - name: Test
         run: dotnet test -c Release --no-build --verbosity normal
 
-      - name: Publish single-file win-x64
-        run: dotnet publish src/QuickInk.App/QuickInk.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o artifacts/QuickInk-win-x64
+      - name: Publish slim single-file exe (~340 KB)
+        run: dotnet publish src/QuickInk.App/QuickInk.App.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=none -p:DebugSymbols=false -o artifacts/slim
 
-      - name: Package zip
+      - name: Publish standalone single-file exe (~72 MB)
+        run: dotnet publish src/QuickInk.App/QuickInk.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:DebugSymbols=false -o artifacts/standalone
+
+      - name: Prepare release binaries
         shell: pwsh
-        run: Compress-Archive -Path artifacts/QuickInk-win-x64/* -DestinationPath artifacts/QuickInk-win-x64.zip
+        run: |
+          New-Item -ItemType Directory -Force -Path artifacts/release | Out-Null
+          Copy-Item artifacts/slim/QuickInk.exe artifacts/release/QuickInk.exe
+          Copy-Item artifacts/standalone/QuickInk.exe artifacts/release/QuickInk-standalone.exe
 
-      - name: Upload build artifact
+      - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: QuickInk-win-x64
-          path: artifacts/QuickInk-win-x64.zip
+          path: artifacts/release/*.exe
 
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: artifacts/QuickInk-win-x64.zip
+          files: |
+            artifacts/release/QuickInk.exe
+            artifacts/release/QuickInk-standalone.exe
           generate_release_notes: true
