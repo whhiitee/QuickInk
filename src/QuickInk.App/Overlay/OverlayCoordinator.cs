@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Threading;
 using QuickInk.App.Interop;
 using QuickInk.App.Services;
 using QuickInk.App.Views;
@@ -17,16 +18,21 @@ public sealed class OverlayCoordinator : IDisposable
 {
     private readonly List<OverlayWindow> _overlays = [];
     private readonly SettingsStore _settingsStore;
+    private readonly DispatcherTimer _clockTicker;
+    private AnnotationDocument? _hookedDocument;
     private FloatingToolbarWindow? _toolbar;
     private bool _laserLoopRunning;
 
-    public AnnotationDocument Document { get; } = new();
+    public DrawingSession Session { get; } = new();
+    public AnnotationDocument Document => Session.Current;
+    public ExamTimer Timer { get; } = new();
     public AppSettings Settings { get; private set; }
     public OverlayState State { get; private set; } = OverlayState.Hidden;
     public ToolType ActiveTool { get; private set; }
     public AnnotationColor ActiveColor { get; private set; }
     public double PenThickness { get; private set; }
     public double HighlighterThickness { get; private set; }
+    public bool DashedLines { get; private set; }
 
     public AnnotationColor LaserColor =>
         AnnotationColor.FromHexOrDefault(Settings.LaserColorHex, AnnotationColor.LaserPink);
@@ -36,6 +42,7 @@ public sealed class OverlayCoordinator : IDisposable
 
     public event EventHandler<OverlayState>? StateChanged;
     public event EventHandler? ActiveToolOrColorChanged;
+    public event EventHandler? DocumentChanged;
     public event EventHandler? OpenSettingsRequested;
 
     public OverlayCoordinator(AppSettings settings, SettingsStore settingsStore)
@@ -46,6 +53,12 @@ public sealed class OverlayCoordinator : IDisposable
         PenThickness = settings.DefaultThickness;
         HighlighterThickness = settings.HighlighterThickness;
         ActiveColor = GetColorAt(settings.SelectedColorIndex);
+
+        _clockTicker = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _clockTicker.Tick += (_, _) => _toolbar?.UpdateTimer(this);
+
+        HookCurrentDocument();
+        Session.CurrentPageChanged += (_, _) => OnPageSwitched();
     }
 
     public void ToggleFromHotkey()
@@ -66,6 +79,7 @@ public sealed class OverlayCoordinator : IDisposable
     public void ShowDrawing()
     {
         EnsureMonitorOverlays();
+        ApplyBackgroundToOverlays();
         State = OverlayState.Drawing;
 
         var cursorPos = System.Windows.Forms.Cursor.Position;
@@ -91,13 +105,25 @@ public sealed class OverlayCoordinator : IDisposable
             _toolbar.SyncState(this);
         }
 
+        if (Session.HasStash && Session.IsEmpty)
+            ShowHudOnAll(LocalizationService.Get("RestoreHint", Settings.Language));
+
         StateChanged?.Invoke(this, State);
     }
 
     public void ClearAndHide()
     {
-        Document.ResetAll();
+        Session.ResetAndStash();
         HideOnly();
+    }
+
+    public bool TryRestorePrevious()
+    {
+        if (!Session.TryRestoreStash())
+            return false;
+
+        ShowHudOnAll(LocalizationService.Get("RestoredToast", Settings.Language));
+        return true;
     }
 
     public void HideOnly()
@@ -127,9 +153,7 @@ public sealed class OverlayCoordinator : IDisposable
                 overlay.Activate();
         }
 
-        if (nextClickThrough)
-            _toolbar?.Hide();
-        else if (!Settings.HideToolbarOnStart)
+        if (!Settings.HideToolbarOnStart)
         {
             EnsureToolbar();
             _toolbar!.ShowAtSavedOrDefault(_overlays);
@@ -141,12 +165,99 @@ public sealed class OverlayCoordinator : IDisposable
 
     public void SetTool(ToolType tool)
     {
+        foreach (var overlay in _overlays)
+            overlay.CancelPolygon();
+
         ActiveTool = tool;
         foreach (var overlay in _overlays)
             overlay.UpdateCursorForTool();
 
+        if (tool == ToolType.Polygon)
+            ShowHudOnAll(LocalizationService.Get("PolygonHint", Settings.Language));
+
         _toolbar?.SyncState(this);
         ActiveToolOrColorChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void CycleBackground()
+    {
+        Settings.Background = Settings.Background switch
+        {
+            BackgroundMode.None => BackgroundMode.Grid,
+            BackgroundMode.Grid => BackgroundMode.Notebook,
+            BackgroundMode.Notebook => BackgroundMode.Board,
+            _ => BackgroundMode.None
+        };
+        _settingsStore.Save(Settings);
+        ApplyBackgroundToOverlays();
+        EnsureContrastingColor();
+
+        var bgName = LocalizationService.Get($"Bg{Settings.Background}", Settings.Language);
+        ShowHudOnAll(LocalizationService.Format("BackgroundHud", Settings.Language, bgName));
+        _toolbar?.SyncState(this);
+    }
+
+    public void CycleSheetLayout()
+    {
+        Settings.SheetLayout = Settings.SheetLayout switch
+        {
+            SheetLayout.Full => SheetLayout.RightHalf,
+            SheetLayout.RightHalf => SheetLayout.LeftHalf,
+            _ => SheetLayout.Full
+        };
+        _settingsStore.Save(Settings);
+        ApplyBackgroundToOverlays();
+
+        var layoutName = LocalizationService.Get($"Layout{Settings.SheetLayout}", Settings.Language);
+        ShowHudOnAll(LocalizationService.Format("LayoutHud", Settings.Language, layoutName));
+        _toolbar?.SyncState(this);
+    }
+
+    public void ToggleSnap()
+    {
+        Settings.SnapToGrid = !Settings.SnapToGrid;
+        _settingsStore.Save(Settings);
+        ShowHudOnAll(LocalizationService.Get(Settings.SnapToGrid ? "SnapOnHud" : "SnapOffHud", Settings.Language));
+        _toolbar?.SyncState(this);
+    }
+
+    public void ToggleDashed()
+    {
+        DashedLines = !DashedLines;
+        ShowHudOnAll(LocalizationService.Get(DashedLines ? "DashedOnHud" : "DashedOffHud", Settings.Language));
+        _toolbar?.SyncState(this);
+    }
+
+    public void NextPage()
+    {
+        Session.GoToNext();
+        ShowHudOnAll(LocalizationService.Format("PageHud", Settings.Language, Session.CurrentIndex + 1, Session.Pages.Count));
+    }
+
+    public void PreviousPage()
+    {
+        Session.GoToPrevious();
+        ShowHudOnAll(LocalizationService.Format("PageHud", Settings.Language, Session.CurrentIndex + 1, Session.Pages.Count));
+    }
+
+    public void ToggleTimer()
+    {
+        Timer.Toggle();
+        if (Timer.IsRunning)
+            _clockTicker.Start();
+        else
+            _clockTicker.Stop();
+
+        _toolbar?.UpdateTimer(this);
+        ShowHudOnAll(LocalizationService.Get(Timer.IsRunning ? "TimerStartedHud" : "TimerPausedHud", Settings.Language));
+    }
+
+    public void ResetTimer()
+    {
+        Timer.Reset();
+        _clockTicker.Stop();
+        _toolbar?.UpdateTimer(this);
+        ShowHudOnAll(LocalizationService.Get("TimerResetHud", Settings.Language));
     }
 
     public void SetColorIndex(int index)
@@ -204,7 +315,7 @@ public sealed class OverlayCoordinator : IDisposable
         }
         finally
         {
-            if (wasToolbarVisible && State == OverlayState.Drawing)
+            if (wasToolbarVisible && State != OverlayState.Hidden)
                 _toolbar?.Show();
         }
     }
@@ -228,6 +339,8 @@ public sealed class OverlayCoordinator : IDisposable
         foreach (var overlay in _overlays)
             overlay.RefreshLaser(LaserFadeDuration);
 
+        ApplyBackgroundToOverlays();
+
         if (State == OverlayState.Drawing)
         {
             if (updated.HideToolbarOnStart)
@@ -243,13 +356,14 @@ public sealed class OverlayCoordinator : IDisposable
         else
         {
             _toolbar?.ApplyLocalization(updated.Language);
+            _toolbar?.UpdateTimer(this);
         }
     }
 
     public void RequestOpenSettings()
     {
         if (State != OverlayState.Hidden)
-            ClearAndHide();
+            HideOnly();
         OpenSettingsRequested?.Invoke(this, EventArgs.Empty);
     }
 
@@ -279,6 +393,7 @@ public sealed class OverlayCoordinator : IDisposable
         {
             var win = new OverlayWindow(this, monitor);
             win.AttachDocument(Document, LaserFadeDuration);
+            win.ApplyBackground();
             _overlays.Add(win);
         }
     }
@@ -311,10 +426,84 @@ public sealed class OverlayCoordinator : IDisposable
         return AnnotationColor.Red;
     }
 
-    private void ShowHudOnAll(string message)
+    public void ShowHudOnAll(string message)
     {
         foreach (var overlay in _overlays)
             overlay.ShowHud(message);
+    }
+
+    private void ApplyBackgroundToOverlays()
+    {
+        foreach (var overlay in _overlays)
+            overlay.ApplyBackground();
+    }
+
+    private void EnsureContrastingColor()
+    {
+        if (Settings.ColorPalette.Count == 0)
+            return;
+
+        static double Luminance(AnnotationColor c) => 0.299 * c.R + 0.587 * c.G + 0.114 * c.B;
+
+        var currentLum = Luminance(ActiveColor);
+        if (Settings.Background == BackgroundMode.Notebook && currentLum > 200.0)
+        {
+            var bestIdx = 0;
+            var bestLum = double.MaxValue;
+            for (var i = 0; i < Settings.ColorPalette.Count; i++)
+            {
+                var c = GetColorAt(i);
+                var lum = Luminance(c);
+                if (lum < bestLum)
+                {
+                    bestLum = lum;
+                    bestIdx = i;
+                }
+            }
+            SetColorIndex(bestIdx);
+        }
+        else if (Settings.Background == BackgroundMode.Board && currentLum < 60.0)
+        {
+            var bestIdx = 0;
+            var bestLum = double.MinValue;
+            for (var i = 0; i < Settings.ColorPalette.Count; i++)
+            {
+                var c = GetColorAt(i);
+                var lum = Luminance(c);
+                if (lum > bestLum)
+                {
+                    bestLum = lum;
+                    bestIdx = i;
+                }
+            }
+            SetColorIndex(bestIdx);
+        }
+    }
+
+    private void HookCurrentDocument()
+    {
+        if (_hookedDocument is not null)
+            _hookedDocument.Changed -= OnCurrentDocumentChanged;
+
+        _hookedDocument = Document;
+        _hookedDocument.Changed += OnCurrentDocumentChanged;
+    }
+
+    private void OnCurrentDocumentChanged(object? sender, EventArgs e)
+    {
+        DocumentChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnPageSwitched()
+    {
+        HookCurrentDocument();
+        foreach (var overlay in _overlays)
+        {
+            overlay.CancelPolygon();
+            overlay.AttachDocument(Document, LaserFadeDuration);
+        }
+        DocumentChanged?.Invoke(this, EventArgs.Empty);
+        _toolbar?.SyncState(this);
     }
 
     private void StartLaserLoop()
@@ -352,6 +541,7 @@ public sealed class OverlayCoordinator : IDisposable
 
     public void Dispose()
     {
+        _clockTicker.Stop();
         StopLaserLoop();
         _toolbar?.Close();
         foreach (var overlay in _overlays)

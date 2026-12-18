@@ -32,6 +32,12 @@ public sealed class AppSettings
     public bool SaveSnapshotsToPictures { get; set; } = true;
     public bool LaunchAtStartup { get; set; } = false;
     public string Language { get; set; } = "auto";
+    public BackgroundMode Background { get; set; } = BackgroundMode.None;
+    public SheetLayout SheetLayout { get; set; } = SheetLayout.Full;
+    public double GridCellDip { get; set; } = 24.0;
+    public bool SnapToGrid { get; set; } = true;
+    public bool ShowMeasurements { get; set; } = true;
+    public int ExamDurationMinutes { get; set; } = 235;
 
     public List<string> ColorPalette { get; set; } =
     [
@@ -40,7 +46,8 @@ public sealed class AppSettings
         "#FF10B981", // Emerald
         "#FF3B82F6", // Sky Blue
         "#FF8B5CF6", // Violet
-        "#FFFFFFFF"  // White
+        "#FFFFFFFF", // White
+        "#FF111827"  // Near-black (for light notebook paper)
     ];
 
     public AppSettings Clone() => new()
@@ -61,6 +68,12 @@ public sealed class AppSettings
         SaveSnapshotsToPictures = SaveSnapshotsToPictures,
         LaunchAtStartup = LaunchAtStartup,
         Language = Language,
+        Background = Background,
+        SheetLayout = SheetLayout,
+        GridCellDip = GridCellDip,
+        SnapToGrid = SnapToGrid,
+        ShowMeasurements = ShowMeasurements,
+        ExamDurationMinutes = ExamDurationMinutes,
         ColorPalette = [.. ColorPalette]
     };
 
@@ -73,6 +86,13 @@ public sealed class AppSettings
         HighlighterThickness = Math.Clamp(HighlighterThickness, 4.0, 72.0);
         HighlighterOpacity = Math.Clamp(HighlighterOpacity, 0.1, 0.9);
         LaserFadeMs = Math.Clamp(LaserFadeMs, 300, 5000);
+        GridCellDip = Math.Clamp(GridCellDip, 12.0, 64.0);
+        ExamDurationMinutes = Math.Clamp(ExamDurationMinutes, 0, 600);
+
+        if (!Enum.IsDefined(Background))
+            Background = BackgroundMode.None;
+        if (!Enum.IsDefined(SheetLayout))
+            SheetLayout = SheetLayout.Full;
 
         if (!AnnotationColor.TryFromHex(LaserColorHex, out _))
             LaserColorHex = AnnotationColor.LaserPink.ToHex();
@@ -86,7 +106,8 @@ public sealed class AppSettings
                 "#FF10B981",
                 "#FF3B82F6",
                 "#FF8B5CF6",
-                "#FFFFFFFF"
+                "#FFFFFFFF",
+                "#FF111827"
             ];
         }
 

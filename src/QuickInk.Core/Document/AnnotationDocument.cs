@@ -145,6 +145,15 @@ public sealed class AnnotationDocument
         OnChanged();
     }
 
+    public void ClearLaserStrokes()
+    {
+        if (_laserStrokes.Count == 0)
+            return;
+
+        _laserStrokes.Clear();
+        OnChanged();
+    }
+
     public int PruneExpiredLaserStrokes(DateTimeOffset nowUtc, TimeSpan fadeDuration)
     {
         var removed = _laserStrokes.RemoveAll(s => s.IsExpired(nowUtc, fadeDuration));

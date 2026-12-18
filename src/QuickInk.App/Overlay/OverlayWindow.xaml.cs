@@ -22,6 +22,7 @@ public partial class OverlayWindow : Window
 
     private bool _isDrawing;
     private readonly List<StrokePoint> _activePoints = [];
+    private readonly List<StrokePoint> _polygonVertices = [];
     private StrokePoint _shapeStart;
     private TextBox? _activeTextBox;
     private StrokePoint _textOriginPhysical;
@@ -60,6 +61,12 @@ public partial class OverlayWindow : Window
         CanvasHost.Configure(document, _monitor, laserFadeDuration);
     }
 
+    public void ApplyBackground()
+    {
+        var s = _coordinator.Settings;
+        CanvasHost.SetBackground(s.Background, s.SheetLayout, s.GridCellDip);
+    }
+
     public void UpdateMonitor(MonitorBounds monitor)
     {
         _monitor = monitor;
@@ -87,7 +94,9 @@ public partial class OverlayWindow : Window
     public void HideOverlay()
     {
         CancelActiveInput();
+        CancelPolygon();
         DismissTextBox(commit: false);
+        CanvasHost.SetMeasureLabel(null, null);
         HudPill.Visibility = Visibility.Collapsed;
         _hudTimer.Stop();
         if (IsVisible)
@@ -145,7 +154,8 @@ public partial class OverlayWindow : Window
         {
             ToolType.Text => Cursors.IBeam,
             ToolType.Eraser => Cursors.None,
-            ToolType.Line or ToolType.Arrow or ToolType.Rectangle or ToolType.Ellipse => Cursors.Cross,
+            ToolType.Line or ToolType.Arrow or ToolType.Rectangle or ToolType.Ellipse
+                or ToolType.Polygon or ToolType.Axes => Cursors.Cross,
             _ => Cursors.Pen
         };
 
@@ -225,10 +235,34 @@ public partial class OverlayWindow : Window
             return;
         }
 
+        if (_coordinator.ActiveTool == ToolType.Polygon)
+        {
+            var v = MaybeSnap(physical);
+            if (e.ClickCount >= 2)
+            {
+                FinishPolygon(closed: _polygonVertices.Count >= 3);
+            }
+            else if (_polygonVertices.Count >= 3 &&
+                     v.DistanceTo(_polygonVertices[0]) <= 12.0 * Math.Max(1.0, _monitor.DpiScaleX))
+            {
+                FinishPolygon(closed: true);
+            }
+            else if (_polygonVertices.Count == 0 || _polygonVertices[^1].DistanceTo(v) > 2.0)
+            {
+                _polygonVertices.Add(v);
+                UpdatePolygonPreview(physical);
+            }
+            e.Handled = true;
+            return;
+        }
+
         _isDrawing = true;
         _activePoints.Clear();
         _activePoints.Add(physical);
-        _shapeStart = physical;
+        _shapeStart = _coordinator.ActiveTool is ToolType.Line or ToolType.Arrow or ToolType.Rectangle
+            or ToolType.Ellipse or ToolType.Axes
+            ? MaybeSnap(physical)
+            : physical;
         CaptureMouse();
         UpdateLivePreview(physical);
         e.Handled = true;
@@ -248,6 +282,12 @@ public partial class OverlayWindow : Window
             CanvasHost.SetEraserCursor(dip, 12.0);
             if (_isDrawing && e.LeftButton == MouseButtonState.Pressed)
                 EraseAt(physical);
+            return;
+        }
+
+        if (_coordinator.ActiveTool == ToolType.Polygon && _polygonVertices.Count > 0)
+        {
+            UpdatePolygonPreview(physical);
             return;
         }
 
@@ -293,6 +333,10 @@ public partial class OverlayWindow : Window
         {
             CancelActiveInput();
         }
+        else if (_polygonVertices.Count > 0)
+        {
+            UndoPolygonVertex();
+        }
         else if (_activeTextBox is not null)
         {
             DismissTextBox(commit: false);
@@ -320,9 +364,15 @@ public partial class OverlayWindow : Window
             return;
 
         var ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
+        var shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
 
         if (ctrl && e.Key == Key.Z)
         {
+            if (!_coordinator.Document.CanUndo && _coordinator.TryRestorePrevious())
+            {
+                e.Handled = true;
+                return;
+            }
             _coordinator.Document.Undo();
             e.Handled = true;
             return;
@@ -332,6 +382,40 @@ public partial class OverlayWindow : Window
             _coordinator.Document.Redo();
             e.Handled = true;
             return;
+        }
+        if (ctrl && e.Key == Key.Right)
+        {
+            _coordinator.NextPage();
+            e.Handled = true;
+            return;
+        }
+        if (ctrl && e.Key == Key.Left)
+        {
+            _coordinator.PreviousPage();
+            e.Handled = true;
+            return;
+        }
+
+        if (_polygonVertices.Count > 0)
+        {
+            if (e.Key == Key.Enter)
+            {
+                FinishPolygon(closed: false);
+                e.Handled = true;
+                return;
+            }
+            if (e.Key == Key.Back)
+            {
+                UndoPolygonVertex();
+                e.Handled = true;
+                return;
+            }
+            if (e.Key == Key.Escape)
+            {
+                CancelPolygon();
+                e.Handled = true;
+                return;
+            }
         }
 
         switch (e.Key)
@@ -372,8 +456,43 @@ public partial class OverlayWindow : Window
                 _coordinator.SetTool(ToolType.Text);
                 e.Handled = true;
                 break;
+            case Key.D9 or Key.NumPad9:
+                _coordinator.SetTool(ToolType.Polygon);
+                e.Handled = true;
+                break;
+            case Key.D0 or Key.NumPad0:
+                _coordinator.SetTool(ToolType.Axes);
+                e.Handled = true;
+                break;
             case Key.E:
                 _coordinator.SetTool(ToolType.Eraser);
+                e.Handled = true;
+                break;
+            case Key.B:
+                if (shift)
+                    _coordinator.CycleSheetLayout();
+                else
+                    _coordinator.CycleBackground();
+                e.Handled = true;
+                break;
+            case Key.G:
+                _coordinator.ToggleSnap();
+                e.Handled = true;
+                break;
+            case Key.D:
+                _coordinator.ToggleDashed();
+                e.Handled = true;
+                break;
+            case Key.PageDown:
+                _coordinator.NextPage();
+                e.Handled = true;
+                break;
+            case Key.PageUp:
+                _coordinator.PreviousPage();
+                e.Handled = true;
+                break;
+            case Key.T:
+                _coordinator.ToggleTimer();
                 e.Handled = true;
                 break;
             case Key.C or Key.Delete:
@@ -429,16 +548,34 @@ public partial class OverlayWindow : Window
 
         if (tool is ToolType.Line or ToolType.Arrow or ToolType.Rectangle or ToolType.Ellipse)
         {
-            var constrainedEnd = StrokeSmoother.ConstrainShapeEnd(_shapeStart, currentPhysical, tool, shift);
+            ResolveShape(currentPhysical, out var start, out var end);
             var previewShape = new ShapeElement(
                 Guid.NewGuid(),
                 _coordinator.ActiveColor,
                 _coordinator.PenThickness,
                 1.0,
                 tool,
-                _shapeStart,
-                constrainedEnd);
+                start,
+                end,
+                Dashed: _coordinator.DashedLines);
             CanvasHost.SetPreview(previewShape);
+            UpdateShapeMeasurement(currentPhysical, tool, start, end);
+            return;
+        }
+
+        if (tool == ToolType.Axes)
+        {
+            var (hw, hh) = ComputeAxesExtents(currentPhysical, shift);
+            var previewAxes = new AxesElement(
+                Guid.NewGuid(),
+                _coordinator.ActiveColor,
+                Math.Clamp(_coordinator.PenThickness * 0.5, 1.5, 3.0),
+                1.0,
+                _shapeStart,
+                hw,
+                hh,
+                CellPx);
+            CanvasHost.SetPreview(previewAxes);
         }
     }
 
@@ -447,6 +584,7 @@ public partial class OverlayWindow : Window
         var tool = _coordinator.ActiveTool;
         var shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
         CanvasHost.SetPreview(null, null);
+        CanvasHost.SetMeasureLabel(null, null);
 
         if (tool == ToolType.Eraser)
             return;
@@ -490,8 +628,8 @@ public partial class OverlayWindow : Window
 
         if (tool is ToolType.Line or ToolType.Arrow or ToolType.Rectangle or ToolType.Ellipse)
         {
-            var constrainedEnd = StrokeSmoother.ConstrainShapeEnd(_shapeStart, endPhysical, tool, shift);
-            if (_shapeStart.DistanceTo(constrainedEnd) >= 3.0)
+            ResolveShape(endPhysical, out var start, out var end);
+            if (start.DistanceTo(end) >= 3.0)
             {
                 _coordinator.Document.AddElement(new ShapeElement(
                     Guid.NewGuid(),
@@ -499,10 +637,167 @@ public partial class OverlayWindow : Window
                     _coordinator.PenThickness,
                     1.0,
                     tool,
+                    start,
+                    end,
+                    Dashed: _coordinator.DashedLines));
+            }
+            return;
+        }
+
+        if (tool == ToolType.Axes)
+        {
+            var snapped = MaybeSnap(endPhysical);
+            var rawMax = Math.Max(Math.Abs(snapped.X - _shapeStart.X), Math.Abs(snapped.Y - _shapeStart.Y));
+            if (rawMax >= CellPx)
+            {
+                var (hw, hh) = ComputeAxesExtents(endPhysical, shift);
+                _coordinator.Document.AddElement(new AxesElement(
+                    Guid.NewGuid(),
+                    _coordinator.ActiveColor,
+                    Math.Clamp(_coordinator.PenThickness * 0.5, 1.5, 3.0),
+                    1.0,
                     _shapeStart,
-                    constrainedEnd));
+                    hw,
+                    hh,
+                    CellPx));
             }
         }
+    }
+
+    public void CancelPolygon()
+    {
+        if (_polygonVertices.Count == 0)
+            return;
+
+        _polygonVertices.Clear();
+        CanvasHost.SetPreview(null, null);
+        CanvasHost.SetMeasureLabel(null, null);
+    }
+
+    private void UndoPolygonVertex()
+    {
+        if (_polygonVertices.Count == 0)
+            return;
+
+        _polygonVertices.RemoveAt(_polygonVertices.Count - 1);
+        if (_polygonVertices.Count == 0)
+        {
+            CanvasHost.SetPreview(null, null);
+            CanvasHost.SetMeasureLabel(null, null);
+        }
+        else
+        {
+            UpdatePolygonPreview(_polygonVertices[^1]);
+        }
+    }
+
+    private void UpdatePolygonPreview(StrokePoint cursorPhysical)
+    {
+        if (_polygonVertices.Count == 0)
+            return;
+
+        var cursorTarget = MaybeSnap(cursorPhysical);
+        var pts = new List<StrokePoint>(_polygonVertices) { cursorTarget };
+        var preview = new PolygonElement(
+            Guid.NewGuid(),
+            _coordinator.ActiveColor,
+            _coordinator.PenThickness,
+            1.0,
+            pts,
+            Closed: false,
+            Dashed: _coordinator.DashedLines);
+        CanvasHost.SetPreview(preview);
+
+        if (_coordinator.Settings.ShowMeasurements)
+        {
+            var (len, angle) = GridMath.Measure(_polygonVertices[^1], cursorTarget, CellPx);
+            var label = LocalizationService.Format("MeasureLineHud", _coordinator.Settings.Language, len, angle);
+            var dipPt = CoordinateTransform.PhysicalToMonitorDip(cursorPhysical.X, cursorPhysical.Y, _monitor);
+            CanvasHost.SetMeasureLabel(new Point(dipPt.X, dipPt.Y), label);
+        }
+    }
+
+    private void FinishPolygon(bool closed)
+    {
+        if (_polygonVertices.Count >= 2)
+        {
+            _coordinator.Document.AddElement(new PolygonElement(
+                Guid.NewGuid(),
+                _coordinator.ActiveColor,
+                _coordinator.PenThickness,
+                1.0,
+                [.. _polygonVertices],
+                closed && _polygonVertices.Count >= 3,
+                Dashed: _coordinator.DashedLines));
+        }
+
+        _polygonVertices.Clear();
+        CanvasHost.SetPreview(null, null);
+        CanvasHost.SetMeasureLabel(null, null);
+    }
+
+    private bool SnapActive =>
+        _coordinator.Settings.SnapToGrid && _coordinator.Settings.Background != BackgroundMode.None;
+
+    private double CellPx =>
+        GridMath.CellPx(_coordinator.Settings.GridCellDip, _monitor.DpiScaleX);
+
+    private StrokePoint MaybeSnap(StrokePoint p) =>
+        SnapActive ? GridMath.SnapToGrid(p, _monitor, _coordinator.Settings.GridCellDip) : p;
+
+    private void ResolveShape(StrokePoint rawEnd, out StrokePoint start, out StrokePoint end)
+    {
+        var tool = _coordinator.ActiveTool;
+        var shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+        var ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
+
+        end = StrokeSmoother.ConstrainShapeEnd(_shapeStart, rawEnd, tool, shift);
+        end = MaybeSnap(end);
+        start = _shapeStart;
+
+        if (ctrl && tool is ToolType.Rectangle or ToolType.Ellipse)
+        {
+            start = new StrokePoint(2 * _shapeStart.X - end.X, 2 * _shapeStart.Y - end.Y, _shapeStart.Pressure);
+        }
+    }
+
+    private (double HalfWidth, double HalfHeight) ComputeAxesExtents(StrokePoint rawEnd, bool shift)
+    {
+        var end = MaybeSnap(rawEnd);
+        var hw = Math.Abs(end.X - _shapeStart.X);
+        var hh = Math.Abs(end.Y - _shapeStart.Y);
+        var cell = CellPx;
+
+        if (shift || hh < cell)
+            hh = hw;
+        if (hw < cell)
+            hw = hh;
+
+        hw = Math.Max(hw, 2.0 * cell);
+        hh = Math.Max(hh, 2.0 * cell);
+        return (hw, hh);
+    }
+
+    private void UpdateShapeMeasurement(StrokePoint cursorPhysical, ToolType tool, StrokePoint start, StrokePoint end)
+    {
+        if (!_coordinator.Settings.ShowMeasurements)
+            return;
+
+        string text;
+        if (tool is ToolType.Line or ToolType.Arrow)
+        {
+            var (len, angle) = GridMath.Measure(start, end, CellPx);
+            text = LocalizationService.Format("MeasureLineHud", _coordinator.Settings.Language, len, angle);
+        }
+        else
+        {
+            var wCells = Math.Abs(end.X - start.X) / CellPx;
+            var hCells = Math.Abs(end.Y - start.Y) / CellPx;
+            text = LocalizationService.Format("MeasureBoxHud", _coordinator.Settings.Language, wCells, hCells);
+        }
+
+        var dipPt = CoordinateTransform.PhysicalToMonitorDip(cursorPhysical.X, cursorPhysical.Y, _monitor);
+        CanvasHost.SetMeasureLabel(new Point(dipPt.X, dipPt.Y), text);
     }
 
     private void EraseAt(StrokePoint physical)
@@ -592,6 +887,7 @@ public partial class OverlayWindow : Window
         if (IsMouseCaptured)
             ReleaseMouseCapture();
         CanvasHost.SetPreview(null, null);
+        CanvasHost.SetMeasureLabel(null, null);
     }
 
     private float ReadStylusPressure(MouseEventArgs e)

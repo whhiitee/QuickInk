@@ -86,5 +86,21 @@ public sealed class GeometryTests
         var text = new TextElement(Guid.NewGuid(), AnnotationColor.White, 20, "Hello", 50, 50);
         Assert.True(HitTester.HitTest(text, 65, 60));
         Assert.False(HitTester.HitTest(text, 500, 500));
+
+        var openPoly = new PolygonElement(
+            Guid.NewGuid(), AnnotationColor.Red, 4.0, 1.0,
+            [new(0, 0), new(100, 0), new(100, 100)], Closed: false);
+        Assert.True(HitTester.HitTest(openPoly, 50, 2));
+        Assert.False(HitTester.HitTest(openPoly, 50, 50)); // closing edge is absent when Closed=false
+
+        var closedPoly = openPoly with { Closed = true };
+        Assert.True(HitTester.HitTest(closedPoly, 50, 50)); // on closing edge (100,100)-(0,0)
+
+        var axes = new AxesElement(
+            Guid.NewGuid(), AnnotationColor.White, 2.0, 1.0,
+            new StrokePoint(200, 200), HalfWidth: 100, HalfHeight: 80, UnitPx: 20);
+        Assert.True(HitTester.HitTest(axes, 250, 202));  // near X axis
+        Assert.True(HitTester.HitTest(axes, 198, 150));  // near Y axis
+        Assert.False(HitTester.HitTest(axes, 250, 150)); // off both axes
     }
 }

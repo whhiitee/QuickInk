@@ -46,7 +46,7 @@ public sealed class EdgeCaseTests
         Assert.Equal(0.9, settings.HighlighterOpacity);
         Assert.Equal(300, settings.LaserFadeMs);
         Assert.Equal(AnnotationColor.LaserPink.ToHex(), settings.LaserColorHex);
-        Assert.Equal(6, settings.ColorPalette.Count);
+        Assert.Equal(7, settings.ColorPalette.Count);
         Assert.Equal(0, settings.SelectedColorIndex);
         Assert.Equal("auto", settings.Language);
     }

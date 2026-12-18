@@ -32,7 +32,33 @@ public sealed record ShapeElement(
     double Opacity,
     ToolType ShapeType,
     StrokePoint Start,
-    StrokePoint End) : AnnotationElement(Id, Color, Thickness, Opacity);
+    StrokePoint End,
+    bool Dashed = false) : AnnotationElement(Id, Color, Thickness, Opacity);
+
+/// <summary>
+/// Multi-vertex polyline or closed polygon annotation.
+/// </summary>
+public sealed record PolygonElement(
+    Guid Id,
+    AnnotationColor Color,
+    double Thickness,
+    double Opacity,
+    IReadOnlyList<StrokePoint> Vertices,
+    bool Closed,
+    bool Dashed = false) : AnnotationElement(Id, Color, Thickness, Opacity);
+
+/// <summary>
+/// Cartesian coordinate axes with unit ticks. Origin, HalfWidth, HalfHeight, and UnitPx are in virtual-screen physical pixels.
+/// </summary>
+public sealed record AxesElement(
+    Guid Id,
+    AnnotationColor Color,
+    double Thickness,
+    double Opacity,
+    StrokePoint Origin,
+    double HalfWidth,
+    double HalfHeight,
+    double UnitPx) : AnnotationElement(Id, Color, Thickness, Opacity);
 
 /// <summary>
 /// On-screen text annotation.

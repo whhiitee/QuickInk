@@ -18,7 +18,7 @@ public static class SnapshotService
         using var bitmap = new Bitmap(monitor.WidthPx, monitor.HeightPx, PixelFormat.Format32bppArgb);
         using (var g = Graphics.FromImage(bitmap))
         {
-            g.CopyFromScreen(monitor.LeftPx, monitor.TopPx, 0, 0, new System.Drawing.Size(monitor.WidthPx, monitor.HeightPx), CopyPixelOperation.SourceCopy);
+            g.CopyFromScreen(monitor.LeftPx, monitor.TopPx, 0, 0, new System.Drawing.Size(monitor.WidthPx, monitor.HeightPx), CopyPixelOperation.SourceCopy | CopyPixelOperation.CaptureBlt);
         }
 
         // Copy to WPF Clipboard as BitmapSource
