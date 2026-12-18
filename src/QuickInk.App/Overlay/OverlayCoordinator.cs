@@ -55,13 +55,9 @@ public sealed class OverlayCoordinator : IDisposable
         {
             ShowDrawing();
         }
-        else if (State == OverlayState.ClickThrough || Settings.ClearOnSecondHotkeyPress)
-        {
-            ClearAndHide();
-        }
         else
         {
-            HideOnly();
+            ToggleClickThrough();
         }
     }
 
@@ -127,13 +123,23 @@ public sealed class OverlayCoordinator : IDisposable
             return;
 
         var nextClickThrough = State != OverlayState.ClickThrough;
+        if (!nextClickThrough)
+        {
+            var fg = NativeMethods.GetForegroundWindow();
+            if (fg != nint.Zero && !IsOwnOverlayHwnd(fg))
+                _previousForegroundHwnd = fg;
+        }
+
         State = nextClickThrough ? OverlayState.ClickThrough : OverlayState.Drawing;
+
+        var targetMonitor = nextClickThrough ? default : GetMonitorUnderCursor();
+        OverlayWindow? focusTarget = null;
 
         foreach (var overlay in _overlays)
         {
             overlay.SetClickThrough(nextClickThrough);
-            if (!nextClickThrough && overlay.Monitor.IsPrimary)
-                overlay.Activate();
+            if (!nextClickThrough && (overlay.Monitor == targetMonitor || (focusTarget is null && overlay.Monitor.IsPrimary)))
+                focusTarget = overlay;
         }
 
         if (nextClickThrough)
@@ -142,11 +148,15 @@ public sealed class OverlayCoordinator : IDisposable
             if (_previousForegroundHwnd != nint.Zero && NativeMethods.IsWindow(_previousForegroundHwnd))
                 NativeMethods.SetForegroundWindow(_previousForegroundHwnd);
         }
-        else if (!Settings.HideToolbarOnStart)
+        else
         {
-            EnsureToolbar();
-            _toolbar!.ShowAtSavedOrDefault(_overlays);
-            _toolbar.SyncState(this);
+            if (!Settings.HideToolbarOnStart)
+            {
+                EnsureToolbar();
+                _toolbar!.ShowAtSavedOrDefault(_overlays);
+                _toolbar.SyncState(this);
+            }
+            focusTarget?.ActivateDrawing();
         }
 
         StateChanged?.Invoke(this, State);

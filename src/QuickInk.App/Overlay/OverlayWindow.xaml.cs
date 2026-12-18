@@ -78,14 +78,17 @@ public partial class OverlayWindow : Window
         CanvasHost.RenderNow();
 
         if (activate && !clickThrough)
-        {
-            var hwnd = new WindowInteropHelper(this).Handle;
-            if (hwnd != nint.Zero)
-                NativeMethods.SetForegroundWindow(hwnd);
-            Activate();
-            Focus();
-            Keyboard.Focus(this);
-        }
+            ActivateDrawing();
+    }
+
+    public void ActivateDrawing()
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd != nint.Zero)
+            NativeMethods.SetForegroundWindow(hwnd);
+        Activate();
+        Focus();
+        Keyboard.Focus(this);
     }
 
     public void HideOverlay()
@@ -309,7 +312,7 @@ public partial class OverlayWindow : Window
         }
         else
         {
-            _coordinator.Document.Undo();
+            _coordinator.ClearAndHide();
         }
         e.Handled = true;
     }

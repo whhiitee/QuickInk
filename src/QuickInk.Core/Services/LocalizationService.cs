@@ -56,7 +56,7 @@ public static class LocalizationService
         ["SettingsCancel"] = "Cancel",
         ["SnapshotSavedToast"] = "Snapshot copied to clipboard",
         ["ThicknessHud"] = "Width: {0} px",
-        ["ClickThroughBanner"] = "Drawings pinned — press {0} to clear & exit",
+        ["ClickThroughBanner"] = "Drawings pinned — press {0} to resume drawing",
         ["TextHint"] = "Type text, Enter to place, Esc to cancel"
     };
 
@@ -109,7 +109,7 @@ public static class LocalizationService
         ["SettingsCancel"] = "Отмена",
         ["SnapshotSavedToast"] = "Снимок скопирован в буфер обмена",
         ["ThicknessHud"] = "Толщина: {0} px",
-        ["ClickThroughBanner"] = "Рисунок закреплён — нажмите {0}, чтобы убрать",
+        ["ClickThroughBanner"] = "Рисунок закреплён — нажмите {0}, чтобы дорисовать",
         ["TextHint"] = "Введите текст, Enter — готово, Esc — отмена"
     };
 
