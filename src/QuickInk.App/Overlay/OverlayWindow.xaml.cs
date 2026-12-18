@@ -79,8 +79,12 @@ public partial class OverlayWindow : Window
 
         if (activate && !clickThrough)
         {
+            var hwnd = new WindowInteropHelper(this).Handle;
+            if (hwnd != nint.Zero)
+                NativeMethods.SetForegroundWindow(hwnd);
             Activate();
             Focus();
+            Keyboard.Focus(this);
         }
     }
 
@@ -113,6 +117,11 @@ public partial class OverlayWindow : Window
             }
 
             NativeMethods.SetWindowLongPtr(hwnd, NativeMethods.GWL_EXSTYLE, new nint(exStyle));
+            NativeMethods.SetWindowPos(
+                hwnd,
+                NativeMethods.HWND_TOPMOST,
+                0, 0, 0, 0,
+                NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_FRAMECHANGED);
         }
 
         RootGrid.Background = enabled ? Brushes.Transparent : HitTestBrush;

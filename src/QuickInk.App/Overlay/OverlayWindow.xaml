@@ -5,7 +5,7 @@
         Title="QuickInk Overlay"
         WindowStyle="None"
         AllowsTransparency="True"
-        Background="#01000000"
+        Background="Transparent"
         ShowInTaskbar="False"
         Topmost="True"
         ResizeMode="NoResize"

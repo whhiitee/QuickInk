@@ -19,6 +19,7 @@ public sealed class OverlayCoordinator : IDisposable
     private readonly SettingsStore _settingsStore;
     private FloatingToolbarWindow? _toolbar;
     private bool _laserLoopRunning;
+    private nint _previousForegroundHwnd;
 
     public AnnotationDocument Document { get; } = new();
     public AppSettings Settings { get; private set; }
@@ -66,6 +67,10 @@ public sealed class OverlayCoordinator : IDisposable
 
     public void ShowDrawing()
     {
+        var fg = NativeMethods.GetForegroundWindow();
+        if (fg != nint.Zero && !IsOwnOverlayHwnd(fg))
+            _previousForegroundHwnd = fg;
+
         if (Settings.ClearOnSecondHotkeyPress && (Document.HasAnnotations || Document.CanUndo || Document.CanRedo))
             Document.ResetAll();
 
@@ -134,6 +139,8 @@ public sealed class OverlayCoordinator : IDisposable
         if (nextClickThrough)
         {
             _toolbar?.Hide();
+            if (_previousForegroundHwnd != nint.Zero && NativeMethods.IsWindow(_previousForegroundHwnd))
+                NativeMethods.SetForegroundWindow(_previousForegroundHwnd);
         }
         else if (!Settings.HideToolbarOnStart)
         {
@@ -314,6 +321,18 @@ public sealed class OverlayCoordinator : IDisposable
         if (index >= 0 && index < Settings.ColorPalette.Count)
             return AnnotationColor.FromHexOrDefault(Settings.ColorPalette[index], AnnotationColor.Red);
         return AnnotationColor.Red;
+    }
+
+    private bool IsOwnOverlayHwnd(nint hwnd)
+    {
+        foreach (var overlay in _overlays)
+        {
+            if (new System.Windows.Interop.WindowInteropHelper(overlay).Handle == hwnd)
+                return true;
+        }
+        if (_toolbar is not null && new System.Windows.Interop.WindowInteropHelper(_toolbar).Handle == hwnd)
+            return true;
+        return false;
     }
 
     private void ShowHudOnAll(string message)
