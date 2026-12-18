@@ -14,7 +14,6 @@ namespace QuickInk.App.Overlay;
 public sealed class AnnotationCanvas : FrameworkElement
 {
     private readonly VisualCollection _visuals;
-    private readonly DrawingVisual _backgroundVisual = new();
     private readonly DrawingVisual _drawingVisual = new();
 
     private AnnotationDocument? _document;
@@ -24,15 +23,10 @@ public sealed class AnnotationCanvas : FrameworkElement
     private Point? _eraserCursorDip;
     private double _eraserRadiusDip = 12.0;
     private TimeSpan _laserFadeDuration = TimeSpan.FromMilliseconds(1200);
-    private BackgroundMode _background = BackgroundMode.None;
-    private SheetLayout _layout = SheetLayout.Full;
-    private double _cellDip = 24.0;
-    private Point? _measureDip;
-    private string? _measureText;
 
     public AnnotationCanvas()
     {
-        _visuals = new VisualCollection(this) { _backgroundVisual, _drawingVisual };
+        _visuals = new VisualCollection(this) { _drawingVisual };
         IsHitTestVisible = false;
     }
 
@@ -49,23 +43,6 @@ public sealed class AnnotationCanvas : FrameworkElement
         _monitor = monitor;
         _laserFadeDuration = laserFadeDuration;
         _document.Changed += OnDocumentChanged;
-        RenderBackground();
-        RenderNow();
-    }
-
-    public void SetBackground(BackgroundMode mode, SheetLayout layout, double cellDip)
-    {
-        _background = mode;
-        _layout = layout;
-        _cellDip = Math.Max(8.0, cellDip);
-        RenderBackground();
-        RenderNow();
-    }
-
-    public void SetMeasureLabel(Point? dipPosition, string? text)
-    {
-        _measureDip = dipPosition;
-        _measureText = text;
         RenderNow();
     }
 
@@ -128,90 +105,6 @@ public sealed class AnnotationCanvas : FrameworkElement
             var fill = new SolidColorBrush(Color.FromArgb(40, 239, 68, 68));
             dc.DrawEllipse(fill, pen, cursor, _eraserRadiusDip, _eraserRadiusDip);
         }
-
-        if (_measureDip is { } mPos && !string.IsNullOrWhiteSpace(_measureText))
-        {
-            var pixelsPerDip = Math.Max(1.0, _monitor.DpiScaleX);
-            var fg = Brushes.White;
-            var formatted = new FormattedText(
-                _measureText,
-                CultureInfo.CurrentUICulture,
-                FlowDirection.LeftToRight,
-                new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal),
-                12.0,
-                fg,
-                pixelsPerDip);
-
-            var boxPos = new Point(mPos.X + 16, mPos.Y + 16);
-            var pillRect = new Rect(boxPos.X - 6, boxPos.Y - 3, formatted.Width + 12, formatted.Height + 6);
-            var pillBrush = new SolidColorBrush(Color.FromArgb(224, 24, 24, 27));
-            pillBrush.Freeze();
-            var pillPen = new Pen(new SolidColorBrush(Color.FromArgb(90, 255, 255, 255)), 1.0);
-            pillPen.Freeze();
-            dc.DrawRoundedRectangle(pillBrush, pillPen, pillRect, 6.0, 6.0);
-            dc.DrawText(formatted, boxPos);
-        }
-    }
-
-    private void RenderBackground()
-    {
-        using var dc = _backgroundVisual.RenderOpen();
-        if (_background == BackgroundMode.None || _monitor.WidthPx <= 0 || _monitor.HeightPx <= 0)
-            return;
-
-        var w = _monitor.WidthDip;
-        var h = _monitor.HeightDip;
-        var sheetRect = _background == BackgroundMode.Grid
-            ? new Rect(0, 0, w, h)
-            : _layout switch
-            {
-                SheetLayout.RightHalf => new Rect(w * 0.5, 0, w * 0.5, h),
-                SheetLayout.LeftHalf => new Rect(0, 0, w * 0.5, h),
-                _ => new Rect(0, 0, w, h)
-            };
-
-        Brush? fill = _background switch
-        {
-            BackgroundMode.Notebook => new SolidColorBrush(Color.FromArgb(255, 252, 252, 247)),
-            BackgroundMode.Board => new SolidColorBrush(Color.FromArgb(255, 30, 59, 47)),
-            _ => null
-        };
-        fill?.Freeze();
-
-        if (fill is not null)
-            dc.DrawRectangle(fill, null, sheetRect);
-
-        var lineColor = _background switch
-        {
-            BackgroundMode.Grid => Color.FromArgb(0x55, 0x60, 0xA5, 0xFA),
-            BackgroundMode.Notebook => Color.FromArgb(0xFF, 0xBC, 0xD3, 0xEE),
-            BackgroundMode.Board => Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF),
-            _ => Colors.Transparent
-        };
-        var lineBrush = new SolidColorBrush(lineColor);
-        lineBrush.Freeze();
-        var lineThickness = 1.0 / Math.Max(0.25, _monitor.DpiScaleX);
-        var gridPen = new Pen(lineBrush, lineThickness);
-        gridPen.Freeze();
-
-        var cell = Math.Max(8.0, _cellDip);
-        var firstX = Math.Ceiling(sheetRect.Left / cell) * cell;
-        for (var x = firstX; x <= sheetRect.Right + 0.01; x += cell)
-            dc.DrawLine(gridPen, new Point(x, sheetRect.Top), new Point(x, sheetRect.Bottom));
-
-        var firstY = Math.Ceiling(sheetRect.Top / cell) * cell;
-        for (var y = firstY; y <= sheetRect.Bottom + 0.01; y += cell)
-            dc.DrawLine(gridPen, new Point(sheetRect.Left, y), new Point(sheetRect.Right, y));
-
-        if (_background is BackgroundMode.Notebook or BackgroundMode.Board && _layout != SheetLayout.Full)
-        {
-            var borderBrush = new SolidColorBrush(Color.FromArgb(0x40, 0x00, 0x00, 0x00));
-            borderBrush.Freeze();
-            var borderPen = new Pen(borderBrush, 2.0);
-            borderPen.Freeze();
-            var edgeX = _layout == SheetLayout.RightHalf ? sheetRect.Left : sheetRect.Right;
-            dc.DrawLine(borderPen, new Point(edgeX, 0), new Point(edgeX, h));
-        }
     }
 
     private void DrawElement(DrawingContext dc, AnnotationElement element)
@@ -223,12 +116,6 @@ public sealed class AnnotationCanvas : FrameworkElement
                 break;
             case ShapeElement shape:
                 DrawShape(dc, shape);
-                break;
-            case PolygonElement polygon:
-                DrawPolygon(dc, polygon);
-                break;
-            case AxesElement axes:
-                DrawAxes(dc, axes);
                 break;
             case TextElement text:
                 DrawText(dc, text);
@@ -294,7 +181,7 @@ public sealed class AnnotationCanvas : FrameworkElement
         var color = ToMediaColor(shape.Color, shape.Opacity);
         var brush = new SolidColorBrush(color);
         brush.Freeze();
-        var pen = CreatePen(brush, shape.Thickness, isHighlighter: false, dashed: shape.Dashed);
+        var pen = CreatePen(brush, shape.Thickness, isHighlighter: false);
 
         switch (shape.ShapeType)
         {
@@ -321,92 +208,6 @@ public sealed class AnnotationCanvas : FrameworkElement
                 break;
             }
         }
-    }
-
-    private void DrawPolygon(DrawingContext dc, PolygonElement polygon)
-    {
-        var verts = polygon.Vertices;
-        if (verts.Count == 0)
-            return;
-
-        var color = ToMediaColor(polygon.Color, polygon.Opacity);
-        var brush = new SolidColorBrush(color);
-        brush.Freeze();
-
-        if (verts.Count >= 2)
-        {
-            var pen = CreatePen(brush, polygon.Thickness, isHighlighter: false, dashed: polygon.Dashed);
-            var geom = new StreamGeometry();
-            using (var ctx = geom.Open())
-            {
-                ctx.BeginFigure(ToDip(verts[0]), isFilled: false, isClosed: polygon.Closed && verts.Count >= 3);
-                for (var i = 1; i < verts.Count; i++)
-                    ctx.LineTo(ToDip(verts[i]), isStroked: true, isSmoothJoin: true);
-            }
-            geom.Freeze();
-            dc.DrawGeometry(null, pen, geom);
-        }
-
-        var dotRadius = Math.Max(2.5, polygon.Thickness * 0.9);
-        foreach (var v in verts)
-            dc.DrawEllipse(brush, null, ToDip(v), dotRadius, dotRadius);
-    }
-
-    private void DrawAxes(DrawingContext dc, AxesElement axes)
-    {
-        var o = ToDip(axes.Origin);
-        var scaleX = Math.Max(0.25, _monitor.DpiScaleX);
-        var scaleY = Math.Max(0.25, _monitor.DpiScaleY);
-        var hwD = axes.HalfWidth / scaleX;
-        var hhD = axes.HalfHeight / scaleY;
-        var ux = Math.Max(4.0, axes.UnitPx / scaleX);
-        var uy = Math.Max(4.0, axes.UnitPx / scaleY);
-
-        var color = ToMediaColor(axes.Color, axes.Opacity);
-        var brush = new SolidColorBrush(color);
-        brush.Freeze();
-        var pen = CreatePen(brush, axes.Thickness, isHighlighter: false);
-
-        // X axis (left to right) and Y axis (bottom to top)
-        DrawArrow(dc, brush, pen, new Point(o.X - hwD, o.Y), new Point(o.X + hwD, o.Y), axes.Thickness);
-        DrawArrow(dc, brush, pen, new Point(o.X, o.Y + hhD), new Point(o.X, o.Y - hhD), axes.Thickness);
-
-        // Unit ticks
-        for (var k = 1; k * ux <= hwD - 0.6 * ux; k++)
-        {
-            var dx = k * ux;
-            dc.DrawLine(pen, new Point(o.X + dx, o.Y - 4), new Point(o.X + dx, o.Y + 4));
-            dc.DrawLine(pen, new Point(o.X - dx, o.Y - 4), new Point(o.X - dx, o.Y + 4));
-        }
-
-        for (var k = 1; k * uy <= hhD - 0.6 * uy; k++)
-        {
-            var dy = k * uy;
-            dc.DrawLine(pen, new Point(o.X - 4, o.Y - dy), new Point(o.X + 4, o.Y - dy));
-            dc.DrawLine(pen, new Point(o.X - 4, o.Y + dy), new Point(o.X + 4, o.Y + dy));
-        }
-
-        DrawLabel(dc, "x", new Point(o.X + hwD - 10, o.Y + 6), brush, scaleX);
-        DrawLabel(dc, "y", new Point(o.X + 8, o.Y - hhD - 4), brush, scaleX);
-        DrawLabel(dc, "0", new Point(o.X - 12, o.Y + 3), brush, scaleX);
-
-        if (ux <= hwD - 0.6 * ux)
-            DrawLabel(dc, "1", new Point(o.X + ux - 3, o.Y + 5), brush, scaleX);
-        if (uy <= hhD - 0.6 * uy)
-            DrawLabel(dc, "1", new Point(o.X - 14, o.Y - uy - 8), brush, scaleX);
-    }
-
-    private static void DrawLabel(DrawingContext dc, string text, Point position, Brush brush, double pixelsPerDip)
-    {
-        var formatted = new FormattedText(
-            text,
-            CultureInfo.CurrentUICulture,
-            FlowDirection.LeftToRight,
-            new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal),
-            13.0,
-            brush,
-            Math.Max(1.0, pixelsPerDip));
-        dc.DrawText(formatted, position);
     }
 
     private static void DrawArrow(DrawingContext dc, Brush brush, Pen pen, Point start, Point end, double thickness)
@@ -468,16 +269,13 @@ public sealed class AnnotationCanvas : FrameworkElement
             foreground,
             pixelsPerDip);
 
-        if (_background is BackgroundMode.None or BackgroundMode.Grid)
-        {
-            var pillRect = new Rect(origin.X - 8, origin.Y - 4, formatted.Width + 16, formatted.Height + 8);
-            var pillBrush = new SolidColorBrush(Color.FromArgb(205, 18, 18, 22));
-            pillBrush.Freeze();
-            var pillPen = new Pen(new SolidColorBrush(Color.FromArgb(80, 255, 255, 255)), 1.0);
-            pillPen.Freeze();
+        var pillRect = new Rect(origin.X - 8, origin.Y - 4, formatted.Width + 16, formatted.Height + 8);
+        var pillBrush = new SolidColorBrush(Color.FromArgb(205, 18, 18, 22));
+        pillBrush.Freeze();
+        var pillPen = new Pen(new SolidColorBrush(Color.FromArgb(80, 255, 255, 255)), 1.0);
+        pillPen.Freeze();
 
-            dc.DrawRoundedRectangle(pillBrush, pillPen, pillRect, 6.0, 6.0);
-        }
+        dc.DrawRoundedRectangle(pillBrush, pillPen, pillRect, 6.0, 6.0);
         dc.DrawText(formatted, origin);
     }
 
@@ -530,7 +328,7 @@ public sealed class AnnotationCanvas : FrameworkElement
         return Color.FromArgb(a, c.R, c.G, c.B);
     }
 
-    private static Pen CreatePen(Brush brush, double thickness, bool isHighlighter, bool dashed = false)
+    private static Pen CreatePen(Brush brush, double thickness, bool isHighlighter)
     {
         var cap = isHighlighter ? PenLineCap.Flat : PenLineCap.Round;
         var pen = new Pen(brush, thickness)
@@ -539,11 +337,6 @@ public sealed class AnnotationCanvas : FrameworkElement
             EndLineCap = cap,
             LineJoin = PenLineJoin.Round
         };
-        if (dashed)
-        {
-            pen.DashStyle = new DashStyle([3.0, 3.0], 0.0);
-            pen.DashCap = PenLineCap.Flat;
-        }
         pen.Freeze();
         return pen;
     }

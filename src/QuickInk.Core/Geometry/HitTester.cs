@@ -38,8 +38,6 @@ public static class HitTester
         {
             StrokeElement stroke => HitTestStroke(stroke, x, y, radius),
             ShapeElement shape => HitTestShape(shape, x, y, radius),
-            PolygonElement polygon => HitTestPolygon(polygon, x, y, radius),
-            AxesElement axes => HitTestAxes(axes, x, y, radius),
             TextElement text => HitTestText(text, x, y, tolerance),
             _ => false
         };
@@ -100,38 +98,6 @@ public static class HitTester
         }
 
         return false;
-    }
-
-    private static bool HitTestPolygon(PolygonElement polygon, double x, double y, double radius)
-    {
-        var verts = polygon.Vertices;
-        if (verts.Count == 0)
-            return false;
-
-        if (verts.Count == 1)
-            return verts[0].DistanceTo(new StrokePoint(x, y)) <= radius;
-
-        for (var i = 0; i < verts.Count - 1; i++)
-        {
-            if (DistanceToSegment(x, y, verts[i].X, verts[i].Y, verts[i + 1].X, verts[i + 1].Y) <= radius)
-                return true;
-        }
-
-        if (polygon.Closed && verts.Count >= 3)
-        {
-            if (DistanceToSegment(x, y, verts[^1].X, verts[^1].Y, verts[0].X, verts[0].Y) <= radius)
-                return true;
-        }
-
-        return false;
-    }
-
-    private static bool HitTestAxes(AxesElement axes, double x, double y, double radius)
-    {
-        var ox = axes.Origin.X;
-        var oy = axes.Origin.Y;
-        return DistanceToSegment(x, y, ox - axes.HalfWidth, oy, ox + axes.HalfWidth, oy) <= radius ||
-               DistanceToSegment(x, y, ox, oy - axes.HalfHeight, ox, oy + axes.HalfHeight) <= radius;
     }
 
     private static bool HitTestText(TextElement text, double x, double y, double tolerance)

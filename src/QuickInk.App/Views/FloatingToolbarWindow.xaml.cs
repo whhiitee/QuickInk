@@ -13,11 +13,6 @@ namespace QuickInk.App.Views;
 public partial class FloatingToolbarWindow : Window
 {
     private static readonly Brush ActiveToolBg = new SolidColorBrush(Color.FromArgb(255, 59, 130, 246));
-    private static readonly Brush ActiveChipBg = new SolidColorBrush(Color.FromArgb(0x55, 0x3B, 0x82, 0xF6));
-    private static readonly Brush TimerRunningBg = new SolidColorBrush(Color.FromArgb(0x33, 0x10, 0xB9, 0x81));
-    private static readonly Brush TimerNormalFg = new SolidColorBrush(Color.FromRgb(0xD4, 0xD4, 0xD8));
-    private static readonly Brush TimerWarnFg = new SolidColorBrush(Color.FromRgb(0xFB, 0xBF, 0x24));
-    private static readonly Brush TimerOverFg = new SolidColorBrush(Color.FromRgb(0xF8, 0x71, 0x71));
     private static readonly Brush InactiveToolBg = Brushes.Transparent;
     private static readonly Brush ActiveRingBrush = Brushes.White;
     private static readonly Brush InactiveRingBrush = new SolidColorBrush(Color.FromArgb(70, 255, 255, 255));
@@ -30,11 +25,6 @@ public partial class FloatingToolbarWindow : Window
     static FloatingToolbarWindow()
     {
         ActiveToolBg.Freeze();
-        ActiveChipBg.Freeze();
-        TimerRunningBg.Freeze();
-        TimerNormalFg.Freeze();
-        TimerWarnFg.Freeze();
-        TimerOverFg.Freeze();
         InactiveRingBrush.Freeze();
     }
 
@@ -52,14 +42,12 @@ public partial class FloatingToolbarWindow : Window
             [ToolType.Arrow] = BtnArrow,
             [ToolType.Rectangle] = BtnRect,
             [ToolType.Ellipse] = BtnEllipse,
-            [ToolType.Polygon] = BtnPolygon,
-            [ToolType.Axes] = BtnAxes,
             [ToolType.Laser] = BtnLaser,
             [ToolType.Text] = BtnText,
             [ToolType.Eraser] = BtnEraser
         };
 
-        _coordinator.DocumentChanged += (_, _) => Dispatcher.Invoke(() => SyncState(_coordinator));
+        _coordinator.Document.Changed += (_, _) => Dispatcher.Invoke(() => SyncState(_coordinator));
         SourceInitialized += OnSourceInitialized;
         BuildSwatches();
         ApplyLocalization(_coordinator.Settings.Language);
@@ -116,37 +104,6 @@ public partial class FloatingToolbarWindow : Window
         BtnUndo.IsEnabled = coordinator.Document.CanUndo;
         BtnRedo.IsEnabled = coordinator.Document.CanRedo;
         BtnClear.IsEnabled = coordinator.Document.HasAnnotations;
-        BtnClickThrough.Background = coordinator.State == OverlayState.ClickThrough ? ActiveToolBg : InactiveToolBg;
-
-        var lang = coordinator.Settings.Language;
-        var bg = coordinator.Settings.Background;
-        BackgroundLabel.Text = LocalizationService.Get($"Bg{bg}", lang);
-        BtnBackground.Background = bg != BackgroundMode.None ? ActiveChipBg : InactiveToolBg;
-
-        var canHalf = bg is BackgroundMode.Notebook or BackgroundMode.Board;
-        BtnLayout.IsEnabled = canHalf;
-        LayoutLabel.Text = LocalizationService.Get($"Layout{coordinator.Settings.SheetLayout}", lang);
-
-        BtnSnap.Background = coordinator.Settings.SnapToGrid ? ActiveChipBg : InactiveToolBg;
-        BtnDashed.Background = coordinator.DashedLines ? ActiveChipBg : InactiveToolBg;
-
-        PageLabel.Text = $"{coordinator.Session.CurrentIndex + 1}/{coordinator.Session.Pages.Count}";
-        BtnPrevPage.IsEnabled = coordinator.Session.CurrentIndex > 0;
-
-        UpdateTimer(coordinator);
-    }
-
-    public void UpdateTimer(OverlayCoordinator coordinator)
-    {
-        var d = coordinator.Settings.ExamDurationMinutes;
-        var t = coordinator.Timer.GetDisplayTime(d);
-        TimerLabel.Text = ExamTimer.FormatClock(t);
-        TimerLabel.Foreground = d > 0 && t <= TimeSpan.Zero
-            ? TimerOverFg
-            : d > 0 && t <= TimeSpan.FromMinutes(30)
-                ? TimerWarnFg
-                : TimerNormalFg;
-        BtnTimer.Background = coordinator.Timer.IsRunning ? TimerRunningBg : InactiveToolBg;
     }
 
     public void ApplyLocalization(string language)
@@ -157,8 +114,6 @@ public partial class FloatingToolbarWindow : Window
         BtnArrow.ToolTip = LocalizationService.Get("ToolArrow", language);
         BtnRect.ToolTip = LocalizationService.Get("ToolRectangle", language);
         BtnEllipse.ToolTip = LocalizationService.Get("ToolEllipse", language);
-        BtnPolygon.ToolTip = LocalizationService.Get("ToolPolygon", language);
-        BtnAxes.ToolTip = LocalizationService.Get("ToolAxes", language);
         BtnLaser.ToolTip = LocalizationService.Get("ToolLaser", language);
         BtnText.ToolTip = LocalizationService.Get("ToolText", language);
         BtnEraser.ToolTip = LocalizationService.Get("ToolEraser", language);
@@ -169,18 +124,6 @@ public partial class FloatingToolbarWindow : Window
         BtnSnapshot.ToolTip = LocalizationService.Get("ActionSnapshot", language);
         BtnSettings.ToolTip = LocalizationService.Get("ActionSettings", language);
         BtnClose.ToolTip = LocalizationService.Get("ActionExitDraw", language);
-
-        BtnBackground.ToolTip = LocalizationService.Get("ActionBackground", language);
-        BtnLayout.ToolTip = LocalizationService.Get("ActionLayout", language);
-        BtnSnap.ToolTip = LocalizationService.Get("ActionSnap", language);
-        BtnDashed.ToolTip = LocalizationService.Get("ActionDashed", language);
-        BtnPrevPage.ToolTip = LocalizationService.Get("ActionPrevPage", language);
-        BtnNextPage.ToolTip = LocalizationService.Get("ActionNextPage", language);
-        BtnTimer.ToolTip = LocalizationService.Get("ActionTimer", language);
-
-        SnapLabel.Text = LocalizationService.Get("ChipSnap", language);
-        DashedLabel.Text = LocalizationService.Get("ChipDashed", language);
-        SyncState(_coordinator);
     }
 
     private void BuildSwatches()
@@ -256,25 +199,4 @@ public partial class FloatingToolbarWindow : Window
     private void Snapshot_Click(object sender, RoutedEventArgs e) => _coordinator.TakeSnapshot();
     private void Settings_Click(object sender, RoutedEventArgs e) => _coordinator.RequestOpenSettings();
     private void Close_Click(object sender, RoutedEventArgs e) => _coordinator.ClearAndHide();
-
-    private void Background_Click(object sender, RoutedEventArgs e) => _coordinator.CycleBackground();
-
-    private void Background_RightClick(object sender, MouseButtonEventArgs e)
-    {
-        _coordinator.CycleSheetLayout();
-        e.Handled = true;
-    }
-
-    private void Layout_Click(object sender, RoutedEventArgs e) => _coordinator.CycleSheetLayout();
-    private void Snap_Click(object sender, RoutedEventArgs e) => _coordinator.ToggleSnap();
-    private void Dashed_Click(object sender, RoutedEventArgs e) => _coordinator.ToggleDashed();
-    private void PrevPage_Click(object sender, RoutedEventArgs e) => _coordinator.PreviousPage();
-    private void NextPage_Click(object sender, RoutedEventArgs e) => _coordinator.NextPage();
-    private void Timer_Click(object sender, RoutedEventArgs e) => _coordinator.ToggleTimer();
-
-    private void Timer_RightClick(object sender, MouseButtonEventArgs e)
-    {
-        _coordinator.ResetTimer();
-        e.Handled = true;
-    }
 }

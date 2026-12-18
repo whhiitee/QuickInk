@@ -41,9 +41,6 @@ public partial class SettingsWindow : Window
         CheckStartup.IsChecked = _workingCopy.LaunchAtStartup;
         ThicknessSlider.Value = _workingCopy.DefaultThickness;
         ThicknessValueText.Text = $"{(int)_workingCopy.DefaultThickness} px";
-        GridCellSlider.Value = _workingCopy.GridCellDip;
-        GridCellValueText.Text = $"{(int)_workingCopy.GridCellDip} px";
-        CheckShowMeasurements.IsChecked = _workingCopy.ShowMeasurements;
 
         LanguageCombo.ItemsSource = new[]
         {
@@ -54,27 +51,6 @@ public partial class SettingsWindow : Window
         LanguageCombo.DisplayMemberPath = "Value";
         LanguageCombo.SelectedValuePath = "Key";
         LanguageCombo.SelectedValue = _workingCopy.Language;
-
-        PopulateExamDurationCombo(_workingCopy.Language, _workingCopy.ExamDurationMinutes);
-    }
-
-    private void PopulateExamDurationCombo(string lang, int selectedMinutes)
-    {
-        var items = new List<KeyValuePair<int, string>>
-        {
-            new(0, LocalizationService.Get("ExamStopwatch", lang)),
-            new(235, LocalizationService.Get("Exam235", lang)),
-            new(210, LocalizationService.Get("Exam210", lang)),
-            new(180, LocalizationService.Get("Exam180", lang))
-        };
-
-        if (items.All(i => i.Key != selectedMinutes))
-            items.Add(new KeyValuePair<int, string>(selectedMinutes, LocalizationService.Format("ExamCustom", lang, selectedMinutes)));
-
-        ExamDurationCombo.ItemsSource = items;
-        ExamDurationCombo.DisplayMemberPath = "Value";
-        ExamDurationCombo.SelectedValuePath = "Key";
-        ExamDurationCombo.SelectedValue = selectedMinutes;
     }
 
     private void ApplyLocalization(string lang)
@@ -93,10 +69,6 @@ public partial class SettingsWindow : Window
         CheckStartup.Content = LocalizationService.Get("SettingsStartup", lang);
         ThicknessLabel.Text = LocalizationService.Get("SettingsThicknessLabel", lang);
         LanguageLabel.Text = LocalizationService.Get("SettingsLanguageLabel", lang);
-        ExamHeader.Text = LocalizationService.Get("SettingsExamHeader", lang);
-        GridCellLabel.Text = LocalizationService.Get("SettingsGridCellLabel", lang);
-        ExamDurationLabel.Text = LocalizationService.Get("SettingsExamDurationLabel", lang);
-        CheckShowMeasurements.Content = LocalizationService.Get("SettingsShowMeasurements", lang);
         SaveBtn.Content = LocalizationService.Get("SettingsSave", lang);
         CancelBtn.Content = LocalizationService.Get("SettingsCancel", lang);
     }
@@ -162,12 +134,6 @@ public partial class SettingsWindow : Window
             ThicknessValueText.Text = $"{(int)e.NewValue} px";
     }
 
-    private void GridCellSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (GridCellValueText is not null)
-            GridCellValueText.Text = $"{(int)e.NewValue} px";
-    }
-
     private void LanguageCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_isInitializing)
@@ -176,9 +142,7 @@ public partial class SettingsWindow : Window
         if (LanguageCombo.SelectedValue is string lang)
         {
             _workingCopy.Language = lang;
-            var currentDuration = ExamDurationCombo.SelectedValue is int d ? d : _workingCopy.ExamDurationMinutes;
             ApplyLocalization(lang);
-            PopulateExamDurationCombo(lang, currentDuration);
         }
     }
 
@@ -190,10 +154,6 @@ public partial class SettingsWindow : Window
         _workingCopy.SaveSnapshotsToPictures = CheckSaveSnapshots.IsChecked == true;
         _workingCopy.LaunchAtStartup = CheckStartup.IsChecked == true;
         _workingCopy.DefaultThickness = ThicknessSlider.Value;
-        _workingCopy.GridCellDip = GridCellSlider.Value;
-        _workingCopy.ShowMeasurements = CheckShowMeasurements.IsChecked == true;
-        if (ExamDurationCombo.SelectedValue is int duration)
-            _workingCopy.ExamDurationMinutes = duration;
         _workingCopy.Normalize();
 
         DialogResult = true;

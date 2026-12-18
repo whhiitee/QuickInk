@@ -98,41 +98,10 @@
             <TextBlock x:Name="LanguageLabel" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,6" />
             <ComboBox x:Name="LanguageCombo"
                       Height="34"
-                      Margin="0,0,0,16"
+                      Margin="0,0,0,22"
                       Background="#FF27272A"
                       Foreground="#FF18181B"
                       SelectionChanged="LanguageCombo_SelectionChanged" />
-
-            <!-- Exam & Draft -->
-            <TextBlock x:Name="ExamHeader" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,8" />
-
-            <Grid Margin="0,0,0,12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel>
-                    <TextBlock x:Name="GridCellLabel" FontSize="12.5" Foreground="#FFD4D4D8" Margin="0,0,0,4" />
-                    <Slider x:Name="GridCellSlider" Minimum="12" Maximum="64" TickFrequency="2" IsSnapToTickEnabled="True" ValueChanged="GridCellSlider_ValueChanged" />
-                </StackPanel>
-                <TextBlock x:Name="GridCellValueText"
-                           Grid.Column="1"
-                           VerticalAlignment="Bottom"
-                           Margin="12,0,0,2"
-                           FontSize="14"
-                           FontWeight="SemiBold"
-                           Foreground="#FF60A5FA"
-                           Text="24 px" />
-            </Grid>
-
-            <TextBlock x:Name="ExamDurationLabel" FontSize="12.5" Foreground="#FFD4D4D8" Margin="0,0,0,6" />
-            <ComboBox x:Name="ExamDurationCombo"
-                      Height="34"
-                      Margin="0,0,0,10"
-                      Background="#FF27272A"
-                      Foreground="#FF18181B" />
-
-            <CheckBox x:Name="CheckShowMeasurements" Margin="0,4,0,20" />
 
             <!-- Footer Buttons -->
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
