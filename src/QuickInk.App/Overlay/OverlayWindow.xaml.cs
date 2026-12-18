@@ -606,6 +606,7 @@ public partial class OverlayWindow : Window
         if (IsMouseCaptured)
             ReleaseMouseCapture();
         CanvasHost.SetPreview(null, null);
+        CanvasHost.SetEraserCursor(null);
     }
 
     private float ReadStylusPressure(MouseEventArgs e)

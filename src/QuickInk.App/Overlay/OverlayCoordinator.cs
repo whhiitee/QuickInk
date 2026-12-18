@@ -54,17 +54,21 @@ public sealed class OverlayCoordinator : IDisposable
         {
             ShowDrawing();
         }
+        else if (State == OverlayState.ClickThrough || Settings.ClearOnSecondHotkeyPress)
+        {
+            ClearAndHide();
+        }
         else
         {
-            if (Settings.ClearOnSecondHotkeyPress)
-                ClearAndHide();
-            else
-                HideOnly();
+            HideOnly();
         }
     }
 
     public void ShowDrawing()
     {
+        if (Settings.ClearOnSecondHotkeyPress && (Document.HasAnnotations || Document.CanUndo || Document.CanRedo))
+            Document.ResetAll();
+
         EnsureMonitorOverlays();
         State = OverlayState.Drawing;
 
